@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>دليفري خليفة</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+  <style>
+
+    * { font-family: 'Tajawal', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #f0f2f5; min-height: 100vh; overflow-x: hidden; }
+    .app-layout { display: flex; min-height: 100vh; position: relative; }
+    .sidebar { width: 280px; background: linear-gradient(180deg, #0a2b44 0%, #0d3553 100%); color: white; flex-shrink: 0; transition: all 0.3s ease; display: flex; flex-direction: column; box-shadow: 4px 0 25px rgba(0,0,0,0.12); z-index: 20; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .sidebar::-webkit-scrollbar { width: 5px; }
+    .sidebar::-webkit-scrollbar-track { background: #1e466e; }
+    .sidebar::-webkit-scrollbar-thumb { background: #ffb347; border-radius: 10px; }
+    .mobile-menu-toggle { display: none; position: fixed; top: 16px; right: 16px; background: #0a2b44; color: white; border: none; border-radius: 12px; width: 48px; height: 48px; font-size: 24px; cursor: pointer; z-index: 30; align-items: center; justify-content: center; transition: all 0.2s; }
+    .mobile-menu-toggle:hover { background: #1e466e; transform: scale(1.02); }
+    .sidebar-header { padding: 32px 24px; border-bottom: 1px solid rgba(255,255,255,0.12); text-align: center; background: rgba(0,0,0,0.1); }
+    .sidebar-header h2 { font-size: 1.7rem; margin-bottom: 6px; font-weight: 700; }
+    .sidebar-header p { font-size: 0.7rem; opacity: 0.7; }
+    .sidebar-nav { flex: 1; padding: 24px 0; }
+    .nav-item { display: flex; align-items: center; gap: 14px; padding: 14px 24px; margin: 6px 16px; border-radius: 14px; cursor: pointer; transition: all 0.25s ease; font-weight: 500; color: #e2e8f0; position: relative; }
+    .nav-item i { font-size: 1.3rem; width: 28px; text-align: center; }
+    .nav-item:hover { background: rgba(255, 180, 70, 0.15); color: white; transform: translateX(-3px); }
+    .nav-item.active { background: #ffb347; color: #0a2b44; box-shadow: 0 6px 14px rgba(0,0,0,0.2); }
+    .nav-item.active::before { content: ''; position: absolute; right: 0; top: 20%; height: 60%; width: 4px; background: white; border-radius: 2px; }
+    .logout-nav { margin-top: auto; border-top: 1px solid rgba(255,255,255,0.15); padding: 20px 16px 24px 16px; background: rgba(0,0,0,0.2); }
+    .logout-nav .nav-item { background: #c0392b; margin: 0; justify-content: center; color: white; font-weight: bold; }
+    .logout-nav .nav-item:hover { background: #e74c3c; transform: translateY(-2px); }
+    .main-content { flex: 1; padding: 28px 32px; background: #f0f2f5; overflow-x: auto; transition: all 0.3s; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .section-card { display: none; animation: fadeSlideUp 0.35s ease-out; }
+    .section-card.active-section { display: block; }
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+    .card { background: #ffffff; border-radius: 24px; padding: 1.8rem; margin-bottom: 0; box-shadow: 0 8px 24px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.03); transition: transform 0.2s, box-shadow 0.2s; }
+    .card:hover { box-shadow: 0 12px 28px rgba(0,0,0,0.08); }
+    h3 { font-size: 1.35rem; font-weight: 700; color: #0a2b44; margin-bottom: 1.3rem; border-right: 5px solid #ffb347; padding-right: 14px; display: flex; align-items: center; gap: 8px; }
+    .driver-list { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; justify-content: flex-start; }
+    .driver { background: #f8fafc; padding: 10px 20px; border-radius: 40px; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; font-weight: 600; transition: all 0.2s; border: 1px solid #e2e8f0; }
+    .driver:hover { background: #eef2ff; transform: translateY(-2px); }
+    .driver.active { background: #0a2b44; color: white; border-color: #0a2b44; }
+    .driver span { cursor: pointer; font-weight: bold; font-size: 1.1rem; color: #e74c3c; }
+    .driver.active span { color: #ffb3b3; }
+    .order-fields-group { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-end; width: 100%; max-width: 1100px; margin: 0 auto; }
+    .field-group { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 0.7rem; font-weight: 700; color: #1e466e; text-transform: uppercase; }
+    .time-with-button { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+    .small-out-btn { background: #0e7c32; height: 48px; padding: 0 28px; border-radius: 14px; font-weight: 600; }
+    .stats-grid { display: flex; gap: 24px; margin: 24px 0 20px; flex-wrap: wrap; }
+    .stat-card { flex: 1; background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%); padding: 20px; border-radius: 28px; text-align: center; }
+    .stat-number { font-size: 38px; font-weight: 800; color: #0a2b44; }
+    .info-badge { background: #f1f5f9; padding: 14px; border-radius: 20px; text-align: center; font-weight: 500; }
+    button, .btn-green { border-radius: 14px; padding: 12px 24px; font-weight: 600; transition: all 0.2s; border: none; cursor: pointer; background: #0a2b44; color: white; }
+    button:hover { transform: translateY(-2px); filter: brightness(1.05); }
+    button:disabled { opacity: 0.6; transform: none; cursor: not-allowed; filter: none; }
+    .btn-green { background: #2c6e2f; }
+    .logout-section-btn { background: linear-gradient(135deg, #c0392b, #e74c3c); margin-top: 20px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .orders-table-wrapper { overflow-x: auto; border-radius: 20px; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #f1f5f9; padding: 14px 10px; font-weight: 700; color: #1e293b; font-size: 0.85rem; }
+    td { padding: 12px 8px; text-align: center; border-bottom: 1px solid #ecf3fa; font-size: 0.85rem; }
+    .badge { background: #eef2ff; padding: 5px 12px; border-radius: 30px; font-size: 0.7rem; font-weight: 600; }
+    .status-btn, .branch-arrival-btn { background: #0c6b8f; padding: 6px 12px; font-size: 0.7rem; border-radius: 30px; margin-left: 6px; }
+    .branch-arrival-btn { background: #ffb347; color: #0a2b44; font-weight: bold; }
+    .delete-order-btn { background: #e74c3c; padding: 6px 12px; font-size: 0.7rem; border-radius: 30px; }
+    .failed-badge { background: #f8d7da; color: #721c24; padding: 5px 12px; border-radius: 30px; font-size: 0.7rem; font-weight: 600; }
+    .flex-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+    input, select { border-radius: 14px; border: 1.5px solid #e2e8f0; padding: 12px 14px; font-size: 0.9rem; background: white; }
+    input:focus, select:focus { outline: none; border-color: #ffb347; box-shadow: 0 0 0 3px rgba(255,180,71,0.1); }
+    .current-time-display { background: #fef9e3; padding: 8px 16px; border-radius: 40px; display: inline-block; font-size: 0.75rem; margin-top: 12px; }
+    .custom-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px); z-index: 9999; justify-content: center; align-items: center; }
+    .modal-content { background: white; border-radius: 32px; width: 90%; max-width: 400px; overflow: hidden; }
+    .modal-header { padding: 22px; text-align: center; }
+    .modal-body { padding: 24px; text-align: center; }
+    .modal-footer { display: flex; gap: 12px; padding: 0 24px 28px; justify-content: center; }
+    @media (max-width: 768px) {
+      .sidebar { position: fixed; right: -280px; top: 0; height: 100vh; transition: right 0.3s; z-index: 45; }
+      .sidebar.open { right: 0; }
+      .mobile-menu-toggle { display: flex; }
+      .main-content { padding: 80px 16px 24px 16px; width: 100%; }
+      .stats-grid { flex-direction: column; }
+    }
+    .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 40; }
+    .overlay.active { display: block; }
+    .msg { padding: 14px; border-radius: 18px; margin-bottom: 24px; font-weight: 500; text-align: center; }
+    .login-container-modern { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: radial-gradient(circle at 10% 30%, #0a2b44, #041a2c); position: relative; overflow: hidden; }
+    .login-card-modern { background: rgba(255,255,255,0.98); border-radius: 48px; padding: 2.8rem 2.2rem; width: 100%; max-width: 450px; margin: 20px; box-shadow: 0 35px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.2); 
+text-align: center;
+backdrop-filter: blur(2px);
+transition:  transform 0.3s
+z-index:  2;
+}
+.login-card-modern:hover {
+transform: scale(1.01);
+}
+.login-input-group {
+margin-bottom: 1.5rem;
+text-align: right;
+}
+.login-input-group label {
+display: block;
+font-size: 0.8rem;
+font-weight: 700;
+color: #1e466e;
+margin-bottom: 8px;
+}
+.login-input-group input: focus {
+border-color: #ffb347;
+outline: none;
+box-shadow: 0 0 0 3px rgba(255,180,71,0.2);
+}
+.login-sub {
+color: #5a6e8a;
+margin-bottom: 2rem;
+font-size: 0.9rem;
+font-weight: 500;
+}
+.login-input-group input {
+width: 100%;
+padding: 14px 18px; 
+border-radius: 28px; 
+border: 1.5px solid #e2e8f0; 
+font-size: 1rem; 
+transition: 0.2s;
+background: #ffffff;
+}
+    .login-card-modern h1 { color: #0a2b44; font-size: 2.2rem; margin-bottom: 0.5rem; font-weight: 800; }
+    .login-btn-modern { width: 100%; background: #0a2b44; color: white; padding: 14px; border-radius: 40px; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; margin-top: 8px; }
+    .login-btn-modern:hover { background: #ffb347; color: #0a2b44; transform: translateY(-2px); }
+    .role-badge { margin-top: 24px; font-size: 0.7rem; color: #8ba0bc; background: #f1f5f9; padding: 8px 14px; border-radius: 60px; display: inline-block; }
+    .sync-badge { background: #0e7c32; color: white; font-size: 0.7rem; padding: 4px 12px; border-radius: 40px; display: inline-block; margin-right: 12px; }
+    .edit-time-input { padding: 6px 10px; font-size: 0.75rem; border-radius: 20px; width: 160px; }
+  </style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-container-modern">
+  <div class="login-card-modern">
+    <h1>🚚 دليفري خليفة</h1>
+    <div class="login-input-group">
+<label>👤 اسم المستخدم</label>
+<input type="text" id="loginUsername" placeholder="اسم المستخدم">
+</div>
+    <div class="login-input-group">
+<label>🔒 كلمة المرور</label>
+<input type="password" id="loginPassword" placeholder="كلمة المرور">
+</div>
+    <button class="login-btn-modern" id="loginBtn">تسجيل دخول</button>
+    <div id="loginError" style="display:none; color:#e74c3c; margin-top:15px;">❌ بيانات الدخول غير صحيحة</div>
+  </div>
+</div>
+
+<div id="mainApp" style="display:none;">
+  <div class="app-layout">
+    <div class="overlay" id="sidebarOverlay"></div>
+    <button class="mobile-menu-toggle" id="menuToggleBtn">☰</button>
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header"><h2>📦 خليفة</h2><p id="userRoleDisplay"></p></div>
+      <div class="sidebar-nav" id="sidebarNavContainer"></div>
+      <div class="logout-nav"><div class="nav-item" id="sidebarLogoutBtn"><i>🚪</i> <span>تسجيل الخروج</span></div></div>
+    </div>
+    <div class="main-content">
+      <div class="container">
+        <div id="driversSection" class="section-card card">
+          <h3>👥 إدارة المندوبين</h3>
+          <div class="flex-row" id="adminDriverControls">
+            <div class="field-group" style="flex:2; max-width: 400px;"><label>📝 اسم المندوب الجديد</label><input type="text" id="driverName" placeholder="مثال: أحمد خليفة"></div>
+            <button id="addDriver">➕ إضافة مندوب</button>
+          </div>
+          <div id="driversList" class="driver-list"></div>
+          <button id="logoutFromDriversBtn" class="logout-section-btn">🚪 تسجيل الخروج</button>
+        </div>
+        <div id="newOrderSection" class="section-card card">
+          <h3>📦 تسجيل أوردر جديد</h3>
+          <div id="selectedMsg" class="msg" style="background:#fef9e3;">⚠️ اختر مندوب أولاً من قائمة المندوبين</div>
+          <div class="order-fields-group">
+            <div class="field-group"><label>🏷️ رقم الفاتورة</label><input type="text" id="invoiceNumber" placeholder="رقم الفاتورة"></div>
+           
+            <div class="field-group"><label>💳 طريقة الدفع</label><select id="paymentMethod"><option>كاش</option><option>فودافون كاش</option><option>فيزا</option><option>إنستا باي</option></select></div>
+          </div>
+          <div style="margin-top: 28px;">
+            <div class="time-with-button">
+              <div class="field-group"><label>⏱️ وقت الخروج من المركز</label><input type="datetime-local" id="outTime"></div>
+              <button type="button" id="recordOutTimeBtn" class="small-out-btn">🕒 الآن</button>
+            </div>
+          </div>
+          <div class="current-time-display" id="liveClock">🕰️ الوقت الحالي: --:--:--</div>
+          <button id="addOrder" style="width:100%; margin-top:24px; background:#2c6e2f;">✅ تسجيل الأوردر وخروج المندوب</button>
+        </div>
+        <div id="deliverySection" class="section-card card">
+          <h3>🚚 تسليم الطلبات</h3>
+          <div id="deliverySelectedMsg" class="msg" style="background:#fef9e3;">⚠️ اختر مندوباً لتسجيل حالة الطلب</div>
+          <select id="deliveryDriverSelect" style="width:100%; margin:20px 0; padding:12px;"><option value="">-- اختر المندوب --</option></select>
+          <div id="pendingOrdersList"></div>
+          <div class="info-badge">📌 يمكنك تسجيل الطلب كـ "تم التوصيل" أو "تعذر التوصيل"</div>
+        </div>
+        <div id="statsSection" class="section-card card">
+          <h3>📊 إحصائيات الأداء</h3>
+          <div id="driverStats" class="info-badge" style="margin-bottom:20px;">اختر مندوب لعرض التفاصيل</div>
+          <div class="stats-grid"><div class="stat-card"><div class="stat-number" id="ordersCount">0</div><div class="stat-label">إجمالي الأوردرات</div></div><div class="stat-card"><div class="stat-number" id="avgTime">0</div><div class="stat-label">متوسط وقت التوصيل (دق)</div></div></div>
+          <div class="info-badge">🚀 أسرع مندوب: <strong id="fastest">—</strong> &nbsp;|&nbsp; 🐢 أبطأ مندوب: <strong id="slowest">—</strong></div>
+          
+        </div>
+        <div id="ordersTableSection" class="section-card card">
+          <h3>📋 سجل الأوردرات</h3>
+          <select id="filterDriver" style="width:100%; margin-bottom:20px; padding:12px;"><option value="all">👥 جميع المندوبين</option></select>
+          <div class="orders-table-wrapper">
+            <table>
+              <thead><tr><th>المندوب</th><th>رقم الفاتورة</th><th>الدفع</th><th>الخروج</th><th>وقت الفرع</th><th>تسليم العميل</th><th>الحالة</th><th>المدة الكلية</th><th>ملاحظات</th><th>الإجراءات</th></tr></thead>
+              <tbody id="ordersList"></tbody>
+
+
+
+            </table>
+
+<div id="map" style="height: 400px; margin-top:20px; border-radius:20px;"></div>
+          </div>
+        </div>
+        <div id="exportSection" class="section-card card" style="text-align:center;">
+          <h3>📎 تصدير البيانات</h3>
+          <p style="margin-bottom:20px;">قم بتصدير جميع الأوردرات إلى ملف Excel للحفظ والمراجعة.</p>
+          <button id="exportBtn2" class="btn-green">📊 تصدير الأوردرات</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="deleteModal" class="custom-modal"><div class="modal-content"><div class="modal-header" style="background:#e74c3c;"><h3>🗑️ تأكيد الحذف</h3></div><div class="modal-body" id="modalMessage">هل أنت متأكد؟</div><div class="modal-footer"><button class="modal-cancel-btn" id="modalCancelBtn">إلغاء</button><button class="modal-confirm-btn" id="modalConfirmBtn">تأكيد</button></div></div></div>
+<div id="exportModal" class="custom-modal"><div class="modal-content"><div class="modal-header" style="background:#2c6e2f;"><h3>📎 تصدير التقرير</h3></div><div class="modal-body">هل تريد تصدير جميع الأوردرات إلى ملف Excel؟</div><div class="modal-footer"><button id="exportCancelBtn">إلغاء</button><button id="exportConfirmBtn">تصدير</button></div></div></div>
+
+<script>
+let map;
+let markers = {};
+
+function initMap(){
+  map = L.map('map').setView([30.0444, 31.2357], 12); // القاهرة
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+}
+
+function listenToLocations(){
+  database.ref("locations").on("value", snapshot => {
+    const data = snapshot.val();
+    if(!data) return;
+
+    Object.keys(data).forEach(id => {
+      const loc = data[id];
+
+      if(markers[id]){
+        markers[id].setLatLng([loc.lat, loc.lng]);
+      } else {
+        markers[id] = L.marker([loc.lat, loc.lng])
+          .addTo(map)
+          .bindPopup("🚚 مندوب: " + id);
+      }
+    });
+  });
+}
+
+function sendLocation(driverId){
+  navigator.geolocation.getCurrentPosition(position => {
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+
+    database.ref("locations/" + driverId).set({
+      lat: lat,
+      lng: lng,
+      time: Date.now()
+    });
+  });
+}
+
+setInterval(() => {
+  if(selectedDriver){
+    sendLocation(selectedDriver);
+  }
+}, 5000);
+
+
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDp0Yxz0c6tLHSFvMtmAnYpXSJQHZ8eS98",
+    authDomain: "chat-2e759.firebaseapp.com",
+    databaseURL: "https://chat-2e759-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "chat-2e759",
+    storageBucket: "chat-2e759.firebasestorage.app",
+    messagingSenderId: "54879491803",
+    appId: "1:54879491803:web:ad1bd2746a39b80ab61efe"
+  };
+  let database = null, firebaseInitialized = false;
+  try { firebase.initializeApp(firebaseConfig); database = firebase.database(); firebaseInitialized = true; console.log("✅ Firebase متصل"); } catch(e) { console.warn("⚠️ Firebase غير متصل"); }
+
+  let drivers = [], orders = [], selectedDriver = null, currentUserRole = "admin";
+  let pendingDriverId = null, deleteOrderCallback = null;
+
+  function generateId() { return Date.now() + '-' + Math.random().toString(36).substring(2, 8); }
+  function getCurrentDateTimeLocal() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`; }
+  function calcDuration(outISO, arrISO) { if (!outISO || !arrISO) return null; try { const diff = (new Date(arrISO) - new Date(outISO)) / 60000; return diff > 0 ? Math.round(diff) : 0; } catch(e) { return null; } }
+  function formatTime(isoString) { if (!isoString) return '—'; try { const d = new Date(isoString); return d.toLocaleString('ar-EG', { hour:'2-digit', minute:'2-digit', hour12:false }); } catch(e) { return isoString; } }
+  
+  function syncToFirebase() { if(firebaseInitialized && database) database.ref('deliverySystemData').set({ drivers, orders, selectedDriver: selectedDriver || '' }).catch(e=>console.warn); }
+  function saveToLocal() { localStorage.setItem('delivery_drivers', JSON.stringify(drivers)); localStorage.setItem('delivery_orders', JSON.stringify(orders)); localStorage.setItem('delivery_selected', selectedDriver || ''); syncToFirebase(); }
+  function loadFromLocal() {
+    const storedDrivers = localStorage.getItem('delivery_drivers'); const storedOrders = localStorage.getItem('delivery_orders'); const storedSelected = localStorage.getItem('delivery_selected');
+    drivers = storedDrivers ? JSON.parse(storedDrivers) : []; orders = storedOrders ? JSON.parse(storedOrders) : [];
+    selectedDriver = (storedSelected && drivers.find(d => d.id === storedSelected)) ? storedSelected : null;
+    orders.forEach(o => { if(!o.status) o.status = 'pending'; if(o.branchArrivalTime === undefined) o.branchArrivalTime = null; });
+  }
+  
+  function listenToFirebase() {
+    if(!firebaseInitialized || !database) return;
+    database.ref('deliverySystemData').on('value', (snapshot) => {
+      const remote = snapshot.val();
+      if(remote) {
+        if(remote.drivers) drivers = remote.drivers;
+        if(remote.orders) orders = remote.orders.map(o => ({ ...o, branchArrivalTime: o.branchArrivalTime || null }));
+        if(remote.selectedDriver && drivers.find(d=>d.id===remote.selectedDriver)) selectedDriver = remote.selectedDriver;
+        else if(!remote.selectedDriver) selectedDriver = null;
+        renderAll();
+      }
+    });
+  }
+  
+  // تسجيل وقت وصول الفرع (غير مرتبط بحالة التوصيل، يمكن تسجيله مرة واحدة فقط)
+  function recordBranchArrivalForOrder(orderId) {
+    if(currentUserRole !== 'admin' && currentUserRole !== 'user') return alert("غير مسموح، فقط المدير والمشرف");
+    const order = orders.find(o => o.id === orderId);
+    if(!order) return alert("الطلب غير موجود");
+    if(order.branchArrivalTime) return alert(`⚠️ تم تسجيل وقت وصول الفرع مسبقاً لهذا الأوردر: ${formatTime(order.branchArrivalTime)}`);
+    
+    const now = getCurrentDateTimeLocal();
+    order.branchArrivalTime = now;
+    saveToLocal();
+    renderAll();
+    alert(`✅ تم تسجيل وصول الفرع للأوردر ${order.invoiceNumber} في الساعة ${formatTime(now)}`);
+  }
+  
+  function getDriverStats(driverId) { const completed = orders.filter(o => o.driverId === driverId && o.status === 'delivered' && o.duration !== null); const count = completed.length; let avg = 0; if(count>0) avg = Math.round(completed.reduce((s,o)=>s+o.duration,0)/count); const total = orders.filter(o=>o.driverId===driverId).length; return { count, avg, totalOrders: total }; }
+  
+  // تحديث حالة الطلب مع منع التعديل المتكرر
+  function updateOrderStatus(orderId, status) {
+    const order = orders.find(o => o.id === orderId);
+    if(!order) return alert("الطلب غير موجود");
+    
+    // منع التعديل إذا كان الطلب قد تم تسليمه أو فشل بالفعل
+    if(order.status === 'delivered') return alert("❌ لا يمكن التعديل: هذا الطلب تم تسليمه بالفعل!");
+    if(order.status === 'failed') return alert("❌ لا يمكن التعديل: هذا الطلب تم تسجيل تعذر توصيله بالفعل!");
+    
+    if(status === 'delivered') {
+      // تسليم ناجح
+      order.arrivalTime = getCurrentDateTimeLocal();
+      order.duration = calcDuration(order.outTime, order.arrivalTime);
+      order.status = 'delivered';
+      saveToLocal();
+      renderAll();
+      alert(`✅ تم تسجيل توصيل الأوردر ${order.invoiceNumber} - المدة: ${order.duration} دقيقة`);
+    } 
+    else if(status === 'failed') {
+      // تعذر التوصيل
+      order.status = 'failed';
+      order.arrivalTime = null;
+      order.duration = null;
+      saveToLocal();
+      renderAll();
+      alert(`❌ تم تسجيل تعذر توصيل الأوردر ${order.invoiceNumber}`);
+    }
+  }
+  
+  function recordArrivalForOrder(orderId) { 
+    const order = orders.find(o=>o.id===orderId); 
+    if(!order) return alert('الطلب غير موجود');
+    if(order.arrivalTime) return alert('⚠️ تم تسجيل الوصول مسبقاً لهذا الطلب ولا يمكن التعديل'); 
+    if(order.status === 'failed') return alert('⚠️ هذا الطلب مسجل كـ "تعذر التوصيل" ولا يمكن تغييره');
+    
+    order.arrivalTime = getCurrentDateTimeLocal(); 
+    order.duration = calcDuration(order.outTime, order.arrivalTime); 
+    order.status = 'delivered'; 
+    saveToLocal(); 
+    renderAll(); 
+    alert(`✅ تم تسجيل وصول الأوردر ${order.invoiceNumber} - المدة: ${order.duration} دقيقة`); 
+  }
+  
+  function renderAll() {
+    const driversDiv = document.getElementById('driversList');
+    const isAdmin = currentUserRole === 'admin';
+    if(drivers.length===0) driversDiv.innerHTML='<div style="color:#94a3b8;">✨ أضف مندوباً جديداً</div>';
+    else driversDiv.innerHTML = drivers.map(d => `<div class="driver ${selectedDriver === d.id ? 'active' : ''}" data-driver-id="${d.id}">👤 ${d.name}${isAdmin ? `<span class="delete-driver-icon" data-id="${d.id}" data-name="${d.name}">✖</span>` : ''}</div>`).join('');
+    if(isAdmin){
+      document.querySelectorAll('.delete-driver-icon').forEach(icon => { icon.addEventListener('click', (e) => { e.stopPropagation(); const id = icon.getAttribute('data-id'), name = icon.getAttribute('data-name'); if(id) showDeleteDriverModal(id, name); }); });
+    }
+    document.querySelectorAll('.driver').forEach(div => { const driverId = div.getAttribute('data-driver-id'); if(driverId) div.addEventListener('click', (e) => { if(e.target.classList.contains('delete-driver-icon')) return; selectDriverById(driverId); }); });
+    
+    const selectedObj = drivers.find(d=>d.id===selectedDriver);
+    const msgDiv = document.getElementById('selectedMsg');
+    if(selectedObj) { msgDiv.innerHTML = `✅ المندوب النشط: ${selectedObj.name} | جاهز لتسجيل الأوردر`; msgDiv.style.background='#e0f2e9'; } 
+    else { msgDiv.innerHTML = '⚠️ الرجاء اختيار مندوب من قائمة المندوبين'; msgDiv.style.background='#fff3cd'; }
+    
+    if(selectedObj) { const { count, avg, totalOrders } = getDriverStats(selectedDriver); document.getElementById('ordersCount').innerText = totalOrders; document.getElementById('avgTime').innerText = count>0?avg:0; document.getElementById('driverStats').innerHTML = `<strong>📌 ${selectedObj.name}</strong> (${count} توصيل مكتمل / ${totalOrders} إجمالي)`; }
+    else { document.getElementById('ordersCount').innerText='0'; document.getElementById('avgTime').innerText='0'; document.getElementById('driverStats').innerHTML='اختر مندوباً لعرض إحصائياته'; }
+    
+    const driversStats = drivers.map(d=>{ const {count,avg}=getDriverStats(d.id); return {name:d.name,count,avg}; }).filter(s=>s.count>0);
+    let fastest=null, slowest=null;
+    if(driversStats.length){ fastest=driversStats.reduce((a,b)=>a.avg<b.avg?a:b); slowest=driversStats.reduce((a,b)=>a.avg>b.avg?a:b); }
+    document.getElementById('fastest').innerHTML = fastest?`${fastest.name} (${fastest.avg} دق)`:'—';
+    document.getElementById('slowest').innerHTML = slowest?`${slowest.name} (${slowest.avg} دق)`:'—';
+    
+    const filterSelect = document.getElementById('filterDriver');
+    if(filterSelect) {
+      const prevFilter = filterSelect.value;
+      filterSelect.innerHTML = '<option value="all">👥 كل المندوبين</option>' + drivers.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+      let currentFilter = (prevFilter !== 'all' && drivers.find(d=>d.id===prevFilter)) ? prevFilter : 'all';
+      filterSelect.value = currentFilter;
+      let filteredOrders = currentFilter === 'all' ? orders : orders.filter(o=>o.driverId===currentFilter);
+      const tbody = document.getElementById('ordersList');
+      if(filteredOrders.length===0) tbody.innerHTML='<tr><td colspan="10" style="text-align:center">📭 لا توجد أوردرات مسجلة</td></tr>';
+      else tbody.innerHTML = filteredOrders.slice().reverse().map(order=>{ 
+        const driver = drivers.find(d=>d.id===order.driverId); const driverName = driver?driver.name:'محذوف'; 
+        const isComplete = order.status === 'delivered'; const isFailed = order.status === 'failed'; 
+        let statusBadge = ''; 
+        if(isComplete) statusBadge = '<span class="badge" style="background:#d4edda; color:#155724;">✅ تم التوصيل</span>'; 
+        else if(isFailed) statusBadge = '<span class="failed-badge">❌ تعذر التوصيل</span>'; 
+        else statusBadge = '<span class="badge" style="background:#ffe6b3;">⏳ معلق</span>';
+        const isAdminOrUser = (currentUserRole === 'admin' || currentUserRole === 'user');
+        // إخفاء زر تسليم العميل إذا كان الطلب قد تم توصيله أو فشل
+        let arrivalDisplay = '—';
+        if(isComplete) arrivalDisplay = formatTime(order.arrivalTime);
+        else if(isFailed) arrivalDisplay = '—';
+        else if(isAdminOrUser) arrivalDisplay = `<button class="status-btn" data-order-id="${order.id}">📍 تسليم عميل</button>`;
+        
+        const branchArrivalButton = (isAdminOrUser && !order.branchArrivalTime) ? `<button class="branch-arrival-btn" data-order-id="${order.id}">🏢 تسجيل وصول الفرع</button>` : '';
+        const branchArrivalDisplay = order.branchArrivalTime ? formatTime(order.branchArrivalTime) : (branchArrivalButton || '—');
+        
+        return `<tr>
+          <td><span class="badge">${driverName}</span></td>
+          <td><strong>${order.invoiceNumber}</strong></td>
+          <td>${order.customerName}</td>
+          <td><span class="badge">${order.paymentMethod}</span></td>
+          <td>${formatTime(order.outTime)}</td>
+          <td>${branchArrivalDisplay}</td>
+          <td>${arrivalDisplay}</td>
+          <td>${statusBadge}</td>
+          <td>${isComplete ? order.duration + ' دق' : (isFailed ? '—' : '—')}</td>
+          <td>${isAdminOrUser ? `<button class="delete-order-btn" data-order-id="${order.id}">✖️ حذف</button>` : ''}</td>
+        `; }).join('');
+      
+      document.querySelectorAll('.status-btn').forEach(btn=>btn.addEventListener('click',(e)=>{ const id = btn.getAttribute('data-order-id'); if(id && (currentUserRole === 'admin' || currentUserRole === 'user')) recordArrivalForOrder(id); else alert("غير مسموح"); }));
+      document.querySelectorAll('.delete-order-btn').forEach(btn=>btn.addEventListener('click',(e)=>{ e.stopPropagation(); const id = btn.getAttribute('data-order-id'); if(id && (currentUserRole === 'admin' || currentUserRole === 'user')) showDeleteOrderModal(id); else alert("غير مسموح"); }));
+      document.querySelectorAll('.branch-arrival-btn').forEach(btn=>btn.addEventListener('click',(e)=>{ e.stopPropagation(); const id = btn.getAttribute('data-order-id'); if(id && (currentUserRole === 'admin' || currentUserRole === 'user')) recordBranchArrivalForOrder(id); else alert("غير مسموح"); }));
+    }
+    if(currentUserRole === 'delivery') renderDeliverySection();
+  }
+  
+  function renderDeliverySection() {
+    const deliverySelect = document.getElementById('deliveryDriverSelect');
+    if(deliverySelect) {
+      deliverySelect.innerHTML = '<option value="">-- اختر المندوب --</option>' + drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      deliverySelect.onchange = () => { loadPendingOrders(deliverySelect.value); };
+    }
+  }
+  
+  function loadPendingOrders(driverId) {
+    const container = document.getElementById('pendingOrdersList');
+    if(!driverId) { container.innerHTML = '<div class="info-badge">👈 اختر مندوباً لعرض الطلبات المعلقة</div>'; return; }
+    // عرض الطلبات المعلقة فقط (ليست delivered ولا failed)
+    const pendingOrders = orders.filter(o => o.driverId === driverId && o.status === 'pending');
+    if(pendingOrders.length === 0) { container.innerHTML = '<div class="info-badge">✅ لا توجد طلبات معلقة لهذا المندوب</div>'; return; }
+    container.innerHTML = pendingOrders.map(order => `
+      <div style="background:#f8fafc; border-radius:16px; padding:16px; margin-bottom:12px; border:1px solid #e2e8f0;">
+        <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;">
+          <div><strong>🏷️ ${order.invoiceNumber}</strong> | 👤 ${order.customerName} | 💳 ${order.paymentMethod}</div>
+          <div style="display:flex; gap:10px;">
+            <button class="delivery-success-btn" data-id="${order.id}" style="background:#2c6e2f;">✅ تم التوصيل</button>
+            <button class="delivery-failed-btn" data-id="${order.id}" style="background:#c0392b;">❌ تعذر التوصيل</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    
+    // إضافة حدث لكل زر مع منع التعديل بعد الضغط مباشرة عن طريق تعطيل الأزرار
+    document.querySelectorAll('.delivery-success-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        const orderId = btn.getAttribute('data-id');
+        const order = orders.find(o => o.id === orderId);
+        // منع إذا تم التعديل بالفعل
+        if(order && (order.status === 'delivered' || order.status === 'failed')) {
+          alert("❌ لا يمكن التعديل: تم تسجيل حالة هذا الطلب مسبقاً");
+          return;
+        }
+        updateOrderStatus(orderId, 'delivered');
+        // تعطيل الأزرار في هذا العنصر لمنع أي محاولة أخرى
+        const parentDiv = btn.closest('div[style*="background:#f8fafc"]');
+        if(parentDiv) {
+          const btns = parentDiv.querySelectorAll('button');
+          btns.forEach(b => b.disabled = true);
+        }
+      };
+    });
+    
+    document.querySelectorAll('.delivery-failed-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        const orderId = btn.getAttribute('data-id');
+        const order = orders.find(o => o.id === orderId);
+        if(order && (order.status === 'delivered' || order.status === 'failed')) {
+          alert("❌ لا يمكن التعديل: تم تسجيل حالة هذا الطلب مسبقاً");
+          return;
+        }
+        updateOrderStatus(orderId, 'failed');
+        const parentDiv = btn.closest('div[style*="background:#f8fafc"]');
+        if(parentDiv) {
+          const btns = parentDiv.querySelectorAll('button');
+          btns.forEach(b => b.disabled = true);
+        }
+      };
+    });
+  }
+  
+  function showDeleteOrderModal(orderId) { if(currentUserRole !== 'admin' && currentUserRole !== 'user') return; deleteOrderCallback = ()=>{ orders = orders.filter(o=>o.id!==orderId); saveToLocal(); renderAll(); deleteOrderCallback=null; }; document.getElementById('modalMessage').innerHTML='⚠️ هل أنت متأكد من حذف هذا الأوردر؟'; document.getElementById('deleteModal').style.display='flex'; }
+  function showDeleteDriverModal(driverId, driverName) { if(currentUserRole !== 'admin') return; pendingDriverId = driverId; document.getElementById('modalMessage').innerHTML=`⚠️ حذف المندوب "${driverName}" سيؤدي لحذف جميع أوردراته. هل أنت متأكد؟`; document.getElementById('deleteModal').style.display='flex'; deleteOrderCallback=null; }
+  function confirmDeleteAction() { if(deleteOrderCallback) deleteOrderCallback(); else if(pendingDriverId && currentUserRole === 'admin') { orders = orders.filter(o=>o.driverId !== pendingDriverId); drivers = drivers.filter(d=>d.id !== pendingDriverId); if(selectedDriver===pendingDriverId) selectedDriver=null; saveToLocal(); renderAll(); alert('🗑️ تم الحذف'); } hideDeleteModal(); }
+  function hideDeleteModal() { document.getElementById('deleteModal').style.display='none'; pendingDriverId=null; deleteOrderCallback=null; }
+  function addDriverHandler() { if(currentUserRole !== 'admin') return alert('صلاحية المدير فقط'); const name = document.getElementById('driverName').value.trim(); if(!name) return alert('❌ أدخل اسم المندوب'); if(drivers.some(d=>d.name===name)) return alert('⚠️ الاسم موجود'); drivers.push({id:generateId(), name}); document.getElementById('driverName').value=''; saveToLocal(); renderAll(); alert('✅ تم إضافة المندوب - سيظهر فوراً على جميع الأجهزة'); }
+  
+  function addOrderHandler() {
+    if(!selectedDriver) return alert('⚠️ اختر مندوباً أولاً');
+    const invoiceNumber = document.getElementById('invoiceNumber').value.trim();
+    const customerName = document.getElementById('customerName').value.trim();
+    const paymentMethod = document.getElementById('paymentMethod').value;
+    let outTime = document.getElementById('outTime').value;
+    if(!invoiceNumber||!customerName) return alert('يرجى إدخال رقم الفاتورة واسم العميل');
+    if(!outTime) outTime = getCurrentDateTimeLocal();
+    orders.push({
+      id:generateId(), driverId:selectedDriver, invoiceNumber, customerName, paymentMethod,
+      outTime, branchArrivalTime: null, arrivalTime:null, duration:null, status:'pending'
+    });
+    saveToLocal();
+    document.getElementById('invoiceNumber').value='';
+    document.getElementById('customerName').value='';
+    document.getElementById('outTime').value=getCurrentDateTimeLocal();
+    renderAll();
+    alert('✅ تم تسجيل الأوردر - متزامن مع جميع الأجهزة');
+  }
+  
+  function recordOutTimeNow() { if(!selectedDriver) return alert('⚠️ اختر مندوب أولاً'); document.getElementById('outTime').value = getCurrentDateTimeLocal(); }
+  function selectDriverById(id) { selectedDriver = id; saveToLocal(); renderAll(); }
+  function performExport() { if(orders.length===0) return alert('لا توجد أوردرات'); let html = `<html dir="rtl"><head><meta charset="UTF-8"><title>تقرير الأوردرات</title><style>body{font-family:sans-serif} table{border-collapse:collapse;width:100%} th,td{border:1px solid #aaa;padding:8px}</style></head><body><h2>تقرير الأوردرات</h2><table border="1"><thead><tr><th>#</th><th>المندوب</th><th>رقم الفاتورة</th><th>العميل</th><th>الدفع</th><th>الخروج</th><th>وقت الفرع</th><th>تسليم العميل</th><th>الحالة</th><th>المدة الكلية</th></thead><tbody>`; [...orders].reverse().forEach((o,i)=>{ const d = drivers.find(dd=>dd.id===o.driverId); html+=`<tr><td>${i+1}</td><td>${d?d.name:'محذوف'}</td><td>${o.invoiceNumber}</td><td>${o.customerName}</td><td>${o.paymentMethod}</td><td>${o.outTime?new Date(o.outTime).toLocaleString('ar-EG'):''}</td><td>${o.branchArrivalTime?new Date(o.branchArrivalTime).toLocaleString('ar-EG'):''}</td><td>${o.arrivalTime?new Date(o.arrivalTime).toLocaleString('ar-EG'):''}</td><td>${o.status==='delivered'?'تم التوصيل':(o.status==='failed'?'تعذر التوصيل':'معلق')}</td><td>${o.duration?o.duration+' دق':''}</td></tr>`; }); html+=`</tbody></table></body></html>`; const blob=new Blob([html],{type:'application/vnd.ms-excel'}); const link=document.createElement('a'); link.download=`اوردرات_خليفة_${new Date().toLocaleDateString('ar-EG')}.xls`; link.href=URL.createObjectURL(blob); link.click(); URL.revokeObjectURL(link.href); alert('✅ تم التصدير'); }
+  function showExportModal() { if(orders.length===0) alert('لا توجد أوردرات'); else document.getElementById('exportModal').style.display='flex'; }
+  function updateLiveClock() { const now=new Date(); document.getElementById('liveClock').innerHTML=`🕰️ الوقت الحالي: ${now.toLocaleDateString('ar-EG')} - ${now.toLocaleTimeString('ar-EG')}`; }
+  function switchToSection(sectionId) { document.querySelectorAll('.section-card').forEach(s => s.classList.remove('active-section')); const target = document.getElementById(sectionId); if(target) target.classList.add('active-section'); if(window.innerWidth <= 768) closeSidebar(); if(sectionId === 'deliverySection' && currentUserRole === 'delivery') renderDeliverySection(); }
+  function initSidebarAndSections() { document.getElementById('sidebarLogoutBtn')?.addEventListener('click', logout); document.getElementById('logoutFromDriversBtn')?.addEventListener('click', logout); document.getElementById('menuToggleBtn')?.addEventListener('click', toggleSidebar); document.getElementById('sidebarOverlay')?.addEventListener('click', closeSidebar); document.getElementById('exportBtn')?.addEventListener('click', showExportModal); document.getElementById('exportBtn2')?.addEventListener('click', showExportModal); }
+  function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('active'); }
+  function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('active'); }
+  function buildSidebarMenu() { const container = document.getElementById('sidebarNavContainer'); const isDelivery = (currentUserRole === 'delivery'); const items = [
+      { id: 'driversSection', icon: '👥', label: 'المندوبين' }, { id: 'newOrderSection', icon: '📦', label: 'أوردر جديد' }, 
+      { id: 'deliverySection', icon: '🚚', label: 'تسليم الطلبات' }, { id: 'statsSection', icon: '📊', label: 'الإحصائيات' }, 
+      { id: 'ordersTableSection', icon: '📋', label: 'قائمة الأوردرات' }, { id: 'exportSection', icon: '📎', label: 'تصدير التقرير' }
+    ]; const visible = isDelivery ? items.filter(i => i.id === 'deliverySection' || i.id === 'driversSection') : items;
+    container.innerHTML = ''; visible.forEach(item => { const div = document.createElement('div'); div.className = 'nav-item'; div.setAttribute('data-nav', item.id); div.innerHTML = `<i>${item.icon}</i> <span>${item.label}</span>`; div.addEventListener('click', () => switchToSection(item.id)); container.appendChild(div); }); }
+  function applyRoleRestrictions() { const isAdmin = (currentUserRole === 'admin'); const isDelivery = (currentUserRole === 'delivery'); const adminControls = document.getElementById('adminDriverControls'); if(adminControls) adminControls.style.display = isAdmin ? 'flex' : 'none'; const roleSpan = document.getElementById('userRoleDisplay'); if(roleSpan) roleSpan.innerHTML = isAdmin ? 'مدير النظام 🔐' : (isDelivery ? 'مندوب توصيل 🚚' : 'مشرف - تقارير فقط 📊'); buildSidebarMenu(); let defaultSection = isDelivery ? 'deliverySection' : 'driversSection'; document.querySelectorAll('.section-card').forEach(s => s.classList.remove('active-section')); const target = document.getElementById(defaultSection); if(target) target.classList.add('active-section'); renderAll(); }
+  function logout() { localStorage.removeItem('delivery_logged_in'); localStorage.removeItem('delivery_user_role'); drivers = []; orders = []; selectedDriver = null; document.getElementById('loginScreen').style.display='flex'; document.getElementById('mainApp').style.display='none'; if(firebaseInitialized && database) database.ref('deliverySystemData').off(); }
+  function performLogin() { const u = document.getElementById('loginUsername').value.trim(); const p = document.getElementById('loginPassword').value; if(u === 'khalefa' && p === 'admin') { currentUserRole = 'admin'; localStorage.setItem('delivery_logged_in','true'); localStorage.setItem('delivery_user_role','admin'); startApp(); } else if(u === 'user' && p === 'user') { currentUserRole = 'user'; localStorage.setItem('delivery_logged_in','true'); localStorage.setItem('delivery_user_role','user'); startApp(); } else if(u === 'Delivery' && p === '123456') { currentUserRole = 'delivery'; localStorage.setItem('delivery_logged_in','true'); localStorage.setItem('delivery_user_role','delivery'); startApp(); } else { document.getElementById('loginError').style.display='block'; setTimeout(()=>document.getElementById('loginError').style.display='none',2000); } }
+  function startApp() { document.getElementById('loginScreen').style.display='none'; document.getElementById('mainApp').style.display='block'; loadFromLocal(); document.getElementById('outTime').value=getCurrentDateTimeLocal(); applyRoleRestrictions(); updateLiveClock(); initSidebarAndSections(); initMap(); listenToLocations(); if(firebaseInitialized) listenToFirebase(); }
+  function checkLogin() { const saved = localStorage.getItem('delivery_user_role'); if(localStorage.getItem('delivery_logged_in') === 'true' && (saved === 'admin' || saved === 'user' || saved === 'delivery')) { currentUserRole = saved; startApp(); } else { document.getElementById('loginScreen').style.display='flex'; document.getElementById('mainApp').style.display='none'; } }
+
+  
+  document.getElementById('loginBtn').onclick = performLogin;
+  document.getElementById('addDriver').onclick = addDriverHandler;
+  document.getElementById('addOrder').onclick = addOrderHandler;
+  document.getElementById('recordOutTimeBtn').onclick = recordOutTimeNow;
+  document.getElementById('filterDriver')?.addEventListener('change', () => renderAll());
+  document.getElementById('modalConfirmBtn').onclick = confirmDeleteAction;
+  document.getElementById('modalCancelBtn').onclick = hideDeleteModal;
+  document.getElementById('exportConfirmBtn').onclick = ()=>{ document.getElementById('exportModal').style.display='none'; performExport(); };
+  document.getElementById('exportCancelBtn').onclick = ()=> document.getElementById('exportModal').style.display='none';
+  document.getElementById('loginUsername').addEventListener('keypress',(e)=>{if(e.key==='Enter')performLogin();});
+  document.getElementById('loginPassword').addEventListener('keypress',(e)=>{if(e.key==='Enter')performLogin();});
+  setInterval(updateLiveClock,1000);
+  checkLogin();
+</script>
+</body>
+</html>
